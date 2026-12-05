@@ -13,6 +13,7 @@ use cliclack::{intro, log, outro, spinner};
 use crate::android::lepton::{apps, extractor};
 use crate::android::{self, App};
 use crate::config::Config;
+use crate::pc::sound;
 use crate::utils::host::{Host, Run, home};
 use crate::utils::web::download;
 
@@ -128,6 +129,8 @@ fn setup_on_frame() -> Result<()> {
     Host::Local.install_unit("frame-tools-inbox.service", INBOX_SERVICE)?;
     Host::Local.systemctl(&["enable", "--now", "frame-tools-inbox.path"]).run()?;
     log::success("APK inbox is watched")?;
+    sound::install_on_frame()?;
+    log::success("Sound from the PCs' Steam Frame output plays here")?;
 
     take_over_apps()?;
     for file in OLD_FILES {

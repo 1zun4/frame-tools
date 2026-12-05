@@ -9,6 +9,7 @@ use clap::{Args, ValueEnum};
 use cliclack::{intro, log, note, outro, spinner};
 
 use crate::config::Config;
+use crate::pc::sound;
 use crate::utils::host::{Host, Run, secret};
 
 const DONGLE: &str = "PRODUCT=28de/2432/";
@@ -69,6 +70,7 @@ pub fn link(args: LinkArgs, config: &mut Config) -> Result<()> {
                 note("Link", format!("This PC: {}\nFrame:   {}\nPing:    {rtt}", established.pc, established.frame))?;
                 if let Some(pc) = config.pcs.iter_mut().find(|pc| Host::new(&pc.host) == Host::Local) {
                     pc.address.clone_from(&established.pc);
+                    sound::install(&Host::Local, &established.frame)?;
                 }
                 config.save()?;
                 config.sync_to_frame()?;

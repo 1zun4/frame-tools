@@ -13,6 +13,7 @@ use crate::utils::host::{Host, Run, secret};
 
 pub mod lan_mouse;
 pub mod monitors;
+pub mod sound;
 pub mod sunshine;
 
 const PACKAGES: [(&str, &str); 5] = [
@@ -151,6 +152,8 @@ fn add(
         pair(&host, &frame, &address, screen)?;
         spinner.stop(format!("{} streams to the Frame", screen.output));
     }
+    sound::install(&host, &frame_ip)?;
+    log::step(format!("Steam Frame is a sound output on {host}"))?;
 
     let stale: Vec<String> = config
         .pcs
@@ -206,6 +209,7 @@ fn remove(config: &mut Config, name: &str) -> Result<()> {
     for screen in &pc.screens {
         sunshine::uninstall(&host, &screen.output)?;
     }
+    sound::uninstall(&host)?;
     config.save()?;
     config.sync_to_frame()?;
     log::success(format!("Removed {name}"))?;

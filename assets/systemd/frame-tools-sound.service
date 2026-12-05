@@ -1,0 +1,11 @@
+[Unit]
+Description=Steam Frame as a sound output, for frame-tools
+After=pipewire.service
+
+[Service]
+ExecStart=/usr/bin/pipewire -c %h/.config/frame-tools/frame-sound.conf
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
