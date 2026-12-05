@@ -22,7 +22,10 @@ One folder per command (`android/`, `pc/`, `mirror/`, `beat_saber/`, `heart_rate
 - `mirror/`: Moonlight and RustDesk panels as WayVR processes. `sources.rs` runs as `frame-tools-mirror.service`
   next to WayVR and opens a panel when its PC or phone answers on its port, and closes it when it stops.
   `arrange.rs` and `openvr.rs` turn panel placement into KDE monitor positions and Lan Mouse sides
-  (`frame-tools-arrange.service` on the PC, installed by `mirror start`).
+  (`frame-tools-arrange.service` on the PC, installed by `mirror start`). `input.rs`: `mirror grab` on the Frame
+  grabs physical devices with `KEY_A` or `REL_X` and streams 8-byte little-endian events to stdout;
+  `frame-tools-input.service` on the PC reads them over ssh into a uinput device (Sunshine's udev rule opens
+  `/dev/uinput`), and Lan Mouse carries them to the other PCs at the screen edges.
 - `beat_saber/`: native copy in `BSManager/BSInstances/<version>` through DaVarga's bs-arm64 (`bs_arm64.rs`), managed
   with DaVarga's BSManager fork (`bsmanager.rs`: its `install.sh --appimage`, downloaded on the PC and copied over).
   The Yoga mod ships `Libs/Native/yoga.dll` for x64 only, which breaks BeatLeader's UI and greys out Play; the release

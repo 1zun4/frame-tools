@@ -15,11 +15,13 @@ use crate::wayvr;
 use crate::wayvr::ipc::Ipc;
 
 pub mod arrange;
+pub mod input;
 pub mod moonlight;
 pub mod openvr;
 pub mod sources;
 
 const ARRANGE: &str = "frame-tools-arrange.service";
+const INPUT: &str = "frame-tools-input.service";
 const FOLLOW: &str = "frame-tools-mirror.service";
 const PHONE: [u32; 2] = [720, 1440];
 
@@ -50,6 +52,10 @@ pub enum Command {
     Pair { host: String, pin: String },
     #[command(hide = true)]
     Run,
+    #[command(hide = true)]
+    Grab,
+    #[command(hide = true)]
+    Input,
 }
 
 /// @agent claude-opus-5-5
@@ -58,16 +64,17 @@ pub fn run(command: Command, config: &Config) -> Result<()> {
         return match command {
             Command::Start => {
                 frame::forward(&config.frame(), &["mirror", "start"])?;
-                install_arranging(config)
+                install_pc_units(config)
             }
             Command::Stop => {
-                let _ = Host::Local.systemctl(&["stop", ARRANGE]).succeeds();
+                let _ = Host::Local.systemctl(&["stop", ARRANGE, INPUT]).succeeds();
                 frame::forward(&config.frame(), &["mirror", "stop"])
             }
             Command::Status => frame::forward(&config.frame(), &["mirror", "status"]),
             Command::Toggle => frame::forward(&config.frame(), &["mirror", "toggle"]),
             Command::Arrange { watch } => arrange::follow(config, watch),
-            Command::Layout { .. } | Command::Pair { .. } | Command::Run => {
+            Command::Input => input::forward(config),
+            Command::Layout { .. } | Command::Pair { .. } | Command::Run | Command::Grab => {
                 bail!("this command only runs on the Frame")
             }
         };
@@ -77,25 +84,31 @@ pub fn run(command: Command, config: &Config) -> Result<()> {
         Command::Stop => stop(),
         Command::Status => status(config),
         Command::Toggle => toggle(config),
-        Command::Arrange { .. } => bail!("run this on the PC, it moves the PC's monitors"),
+        Command::Arrange { .. } | Command::Input => bail!("run this on the PC, it drives the PC's monitors and input"),
         Command::Layout { watch } => arrange::print(config, watch),
         Command::Pair { host, pin } => moonlight::pair(&host, &pin),
         Command::Run => sources::follow(),
+        Command::Grab => input::grab(),
     }
 }
 
 /// @agent claude-opus-5-5
-fn install_arranging(config: &Config) -> Result<()> {
+fn install_pc_units(config: &Config) -> Result<()> {
     if config.pcs.is_empty() {
         return Ok(());
     }
-    let unit = include_str!("../../assets/systemd/frame-tools-arrange.service")
-        .replace("FRAME_TOOLS", &env::current_exe()?.to_string_lossy());
-    let _ = Host::Local.systemctl(&["stop", ARRANGE]).succeeds();
-    Host::Local.install_unit(ARRANGE, &unit)?;
-    Host::Local.systemctl(&["enable", ARRANGE]).run()?;
-    Host::Local.systemctl(&["restart", ARRANGE]).run()?;
+    let binary = env::current_exe()?;
+    for (unit, contents) in [
+        (ARRANGE, include_str!("../../assets/systemd/frame-tools-arrange.service")),
+        (INPUT, include_str!("../../assets/systemd/frame-tools-input.service")),
+    ] {
+        let _ = Host::Local.systemctl(&["stop", unit]).succeeds();
+        Host::Local.install_unit(unit, &contents.replace("FRAME_TOOLS", &binary.to_string_lossy()))?;
+        Host::Local.systemctl(&["enable", unit]).run()?;
+        Host::Local.systemctl(&["restart", unit]).run()?;
+    }
     log::info("Move a panel in the Frame and its monitor moves along on the PC")?;
+    log::info("A mouse and keyboard plugged into the Frame drive the PCs")?;
     Ok(())
 }
 

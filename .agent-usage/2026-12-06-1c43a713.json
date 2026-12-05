@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-06",
+  "change": "feat(mirror): keyboard and mouse on the frame",
+  "tool": "omp",
+  "models": [
+    {
+      "model": "claude-opus-5-5",
+      "provider": "anthropic",
+      "tokens": { "input": 172, "cachedInput": 14344407, "cacheWrite": 309767, "output": 80898 },
+      "usd": 6.97
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "provider": "anthropic",
+      "tokens": { "input": 5044, "cachedInput": 5492901, "cacheWrite": 579906, "output": 159956 },
+      "usd": 0.25
+    }
+  ]
+}
