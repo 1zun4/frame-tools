@@ -97,14 +97,20 @@ pub fn setup(args: SetupArgs, config: &Config) -> Result<()> {
 
 /// @agent claude-opus-5-5
 fn download_release() -> Result<PathBuf> {
+    release_asset(&format!("frame-tools-{TARGET}")).context(
+        "no release build for the Frame, build one with `cross build --release --target aarch64-unknown-linux-gnu` and pass it with --binary",
+    )
+}
+
+/// @agent claude-opus-5-5
+pub fn release_asset(name: &str) -> Result<PathBuf> {
     let version = env!("CARGO_PKG_VERSION");
-    let path = home().join(format!(".cache/frame-tools/frame-tools-{version}-{TARGET}"));
+    let path = home().join(format!(".cache/frame-tools/{version}/{name}"));
     if !path.exists() {
         fs::create_dir_all(path.parent().expect("cache path has a parent"))?;
         let spinner = spinner();
-        spinner.start(format!("Downloading frame-tools {version} for the Frame"));
-        download(&format!("{RELEASES}/v{version}/frame-tools-{TARGET}"), &path)
-            .context("no release build for the Frame, build one with `cross build --release --target aarch64-unknown-linux-gnu` and pass it with --binary")?;
+        spinner.start(format!("Downloading {name} of frame-tools {version}"));
+        download(&format!("{RELEASES}/v{version}/{name}"), &path)?;
         spinner.stop("Downloaded");
     }
     Ok(path)

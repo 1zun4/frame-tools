@@ -72,3 +72,10 @@ pub fn start() -> Result<Ipc> {
     Host::Local.systemctl(&["start", UNIT]).run()?;
     Ipc::connect(Duration::from_secs(15))
 }
+
+/// @agent claude-opus-5-5
+pub fn open(argv: &[String]) -> Result<()> {
+    let mut ipc = start()?;
+    ipc.summon()?;
+    ipc.launch(None, argv, APP)
+}

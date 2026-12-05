@@ -4,6 +4,7 @@ use anyhow::Result;
 use cliclack::{intro, log, outro};
 
 use crate::android::{self, lepton};
+use crate::beat_saber::{self, bsmanager};
 use crate::config::Config;
 use crate::frame::{self, steam};
 use crate::mirror::moonlight::MOONLIGHT;
@@ -90,5 +91,7 @@ fn check_frame(config: &Config) -> Result<()> {
     if config.phone.is_some() {
         check("RustDesk is installed", flatpak::is_installed(RUSTDESK), "run: frame-tools phone pair")?;
     }
+    check("Native Beat Saber is set up", beat_saber::is_native(), "run: frame-tools beat-saber install")?;
+    check("BSManager is installed", bsmanager::is_installed(), "run: frame-tools beat-saber manage")?;
     Ok(())
 }

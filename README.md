@@ -1,7 +1,7 @@
 # Steam Frame Tools
 
-Sets up a Steam Frame and the Linux PCs around it over SSH: Android apps that keep their logins, and PC
-monitors and the phone as panels in VR.
+Sets up a Steam Frame and the Linux PCs around it over SSH: Android apps that keep their logins, PC monitors and
+the phone as panels in VR, and modded Beat Saber running natively.
 
 <a href="https://1zun4.github.io/frame-tools/ai-usage/">
   <picture>
@@ -31,6 +31,8 @@ frame-tools setup
 | `frame-tools pc add [ssh-host]` | Streams every monitor of a PC and shares one mouse between the PCs |
 | `frame-tools phone pair <ip> --password <pw>` | Shows the phone through RustDesk, in front of you and a bit lower, while it shares its screen |
 | `frame-tools mirror start` | Opens the panels once; after that a PC's screens open when it turns on, and the screen button on the watch shows or hides them. Moving a panel moves its monitor and the mouse crossing on the PC |
+| `frame-tools beat-saber install` | Copies your modded Beat Saber; Beat Saber in the Steam library then starts it natively |
+| `frame-tools beat-saber manage` | Opens BSManager in the Frame to add mods, maps, sabers and playlists |
 | `frame-tools doctor` | Checks the Frame, the link and the PCs |
 
 ## License

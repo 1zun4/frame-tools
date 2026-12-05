@@ -11,6 +11,7 @@ use crate::frame::{Reported, SetupArgs};
 use crate::link::LinkArgs;
 
 mod android;
+mod beat_saber;
 mod config;
 mod doctor;
 mod frame;
@@ -46,6 +47,8 @@ enum Command {
     Phone(phone::Command),
     #[command(subcommand, about = "Screen panels in the Frame you can place and use")]
     Mirror(mirror::Command),
+    #[command(subcommand, about = "Modded Beat Saber running natively on the Frame")]
+    BeatSaber(beat_saber::Command),
     #[command(about = "Check the Frame, the link and the PCs, and say how to fix what is off")]
     Doctor,
     #[command(about = "Print shell completions")]
@@ -74,6 +77,7 @@ fn run(cli: Cli) -> Result<()> {
         Command::Pc(command) => pc::run(command, &mut config),
         Command::Phone(command) => phone::run(command, &mut config),
         Command::Mirror(command) => mirror::run(command, &config),
+        Command::BeatSaber(command) => beat_saber::run(command, &config),
         Command::Doctor => doctor::run(&config),
         Command::Completions { shell } => {
             generate(shell, &mut Cli::command(), "frame-tools", &mut stdout());

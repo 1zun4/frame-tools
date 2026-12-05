@@ -30,8 +30,19 @@ jobs:
           name: frame-tools-${{ matrix.target }}
           path: frame-tools-${{ matrix.target }}
 
+  yoga:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: .github/yoga/build.sh yoga-arm64.dll
+      - uses: actions/upload-artifact@v5
+        with:
+          name: yoga-arm64.dll
+          path: yoga-arm64.dll
+
   publish:
-    needs: build
+    needs: [build, yoga]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -40,4 +51,4 @@ jobs:
           merge-multiple: true
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" frame-tools-* --repo "$GITHUB_REPOSITORY" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" frame-tools-* yoga-arm64.dll --repo "$GITHUB_REPOSITORY" --generate-notes

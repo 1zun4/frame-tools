@@ -7,11 +7,11 @@ hosts the 6 GHz network.
 
 ## Layout
 
-One folder per command (`android/`, `pc/`, `mirror/`), plus:
+One folder per command (`android/`, `pc/`, `mirror/`, `beat_saber/`), plus:
 
 - `utils/`: code any area uses. `host.rs` runs commands locally or over SSH (`sudo` falls back to `pkexec` without
-  a TTY, `systemctl` and `install_unit` act on user units), `web.rs` downloads, `files.rs` TOML edits and file
-  helpers, `flatpak.rs`. Look here before writing a helper.
+  a TTY, `systemctl` and `install_unit` act on user units), `web.rs` downloads and GitHub releases, `files.rs`
+  TOML/JSON edits and file helpers, `flatpak.rs`. Look here before writing a helper.
 - `config.rs`: `~/.config/frame-tools/config.toml` (mode 600); `sync_to_frame` copies the PCs to the Frame's config.
 - `frame/`: setup, forwarding to the Frame, `steam.rs` (shortcuts through the client's CEF debugger on 127.0.0.1:8080).
 - `android/`: APKs through Lepton containers (`lepton.rs`).
@@ -23,6 +23,10 @@ One folder per command (`android/`, `pc/`, `mirror/`), plus:
   next to WayVR and opens a panel when its PC or phone answers on its port, and closes it when it stops.
   `arrange.rs` and `openvr.rs` turn panel placement into KDE monitor positions and Lan Mouse sides
   (`frame-tools-arrange.service` on the PC, installed by `mirror start`).
+- `beat_saber/`: native copy in `BSManager/BSInstances/<version>` through DaVarga's bs-arm64 (`bs_arm64.rs`), managed
+  with DaVarga's BSManager fork (`bsmanager.rs`: its `install.sh --appimage`, downloaded on the PC and copied over).
+  The Yoga mod ships `Libs/Native/yoga.dll` for x64 only, which breaks BeatLeader's UI and greys out Play; the release
+  builds an ARM64 one from `.github/yoga/` and `beat-saber launch` swaps it in (`yoga.rs`).
 
 ## Commands
 
@@ -45,13 +49,17 @@ cannot.
 - Moonlight on the Frame runs with `mdns=false`; Moonlight's `pair` never exits and is killed once `srvcert` shows
   up in its config.
 - The Frame sleeps when idle and WayVR then renders about once a second, so OpenVR overlays of new windows appear late.
+- frame-tools installs bs-arm64 the way that BSManager fork does: release unpacked in `BSManager/cache/bs-arm64`,
+  recorded in `.bs-arm64/bsm-release.json`, same prefix and Proton. BSManager's ARM64 tab, Play button and BSIPA
+  re-apply then treat the instance as their own. Steam's own Beat Saber (620980) starts the instance through its
+  launch options (`beat-saber launch <instance> %command%`); `launch` ignores Steam's command.
 - The watch is WayVR's own `watch.xml` of `wayvr::VERSION` (cached in `~/.cache/frame-tools`) plus
   `assets/wayvr/watch.xml`, written to `~/.config/wayvr/theme/gui/`. Never put it inside `devices_root` (WayVR
   rebuilds its children). `::ShellExec` runs with WayVR's environment, so the button uses the absolute binary path.
 - Headless WayVR starts with no window set shown, and saved window state only applies to windows of the shown set.
   Floating windows follow WayVR's anchor, which starts at the playspace origin on the floor; only ShowHide moves it in
   front of the head. `Ipc::summon` hides every set and runs ShowHide: `mirror run` calls it when it starts (then hides
-  `kbd`, which set 0 may hold) and when a PC turns on, as does the watch button. WayVR rewrites
+  `kbd`, which set 0 may hold) and when a PC turns on, as do the watch button and `wayvr::open`. WayVR rewrites
   `zz-saved-state.json5`, so it is only edited while WayVR is stopped.
 - RustDesk opens the session window at the size in its own `wm_RemoteDesktop`; fullscreen there made the phone a
   desktop-sized panel, so `phone::command` resets it before every start.

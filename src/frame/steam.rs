@@ -194,13 +194,30 @@ pub fn find_shortcut(game_id: &str) -> Result<Option<Shortcut>> {
 
 /// @agent claude-opus-5-5
 pub fn set_launch_options(appid: u32, launch_options: &str) -> Result<()> {
-    evaluate(&format!("SteamClient.Apps.SetShortcutLaunchOptions({appid}, {})", json!(launch_options)))?;
+    evaluate(&format!(
+        "(() => {{
+            const app = appStore.allApps.find((a) => a.appid === {appid});
+            return app && app.app_type === {SHORTCUT}
+                ? SteamClient.Apps.SetShortcutLaunchOptions({appid}, {options})
+                : SteamClient.Apps.SetAppLaunchOptions({appid}, {options});
+        }})()",
+        options = json!(launch_options)
+    ))?;
     Ok(())
 }
 
 /// @agent claude-opus-5-5
 pub fn remove_shortcut(appid: u32) -> Result<()> {
     evaluate(&format!("SteamClient.Apps.RemoveShortcut({appid})"))?;
+    Ok(())
+}
+
+/// @agent claude-opus-5-5
+pub fn remove_shortcut_named(name: &str) -> Result<()> {
+    evaluate(&format!(
+        "appStore.allApps.filter((a) => a.app_type === {SHORTCUT} && a.display_name === {}).forEach((a) => SteamClient.Apps.RemoveShortcut(a.appid))",
+        json!(name)
+    ))?;
     Ok(())
 }
 
