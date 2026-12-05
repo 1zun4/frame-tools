@@ -1,0 +1,5 @@
+      <div id="frame_tools" flex_direction="row" gap="8" align_items="center" interactable="0">
+        <Button id="frame_tools_screens" macro="button_style" tooltip_str="PC screens" tooltip_side="left" _press="::ShellExec FRAME_TOOLS mirror toggle >/dev/null 2>&amp;1">
+          <sprite width="40" height="40" src_builtin="@/edit/screen.svg" />
+        </Button>
+      </div>

@@ -1,0 +1,12 @@
+[Unit]
+Description=Sunshine streaming %i to the Steam Frame
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/sunshine %h/.config/frame-tools/sunshine/%i/sunshine.conf
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

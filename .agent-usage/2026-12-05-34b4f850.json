@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-05",
+  "change": "feat(mirror): panels open by themselves",
+  "tool": "omp",
+  "models": [
+    {
+      "model": "claude-opus-5-5",
+      "provider": "anthropic",
+      "tokens": { "input": 292, "cachedInput": 56922310, "cacheWrite": 288151, "output": 122670 },
+      "usd": 16.14
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "provider": "anthropic",
+      "tokens": { "input": 501, "cachedInput": 3543334, "cacheWrite": 32911, "output": 54626 },
+      "usd": 0.35
+    }
+  ]
+}

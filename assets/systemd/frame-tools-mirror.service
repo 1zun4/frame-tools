@@ -1,0 +1,12 @@
+[Unit]
+Description=PC screens and the phone as WayVR panels when they are on, for frame-tools
+After=frame-tools-wayvr.service
+PartOf=frame-tools-wayvr.service
+
+[Service]
+ExecStart=%h/.local/bin/frame-tools mirror run
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=frame-tools-wayvr.service

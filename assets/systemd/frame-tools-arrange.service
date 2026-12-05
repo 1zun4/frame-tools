@@ -1,0 +1,10 @@
+[Unit]
+Description=PC monitors follow their panels in the Frame, for frame-tools
+
+[Service]
+ExecStart=FRAME_TOOLS mirror arrange --watch
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

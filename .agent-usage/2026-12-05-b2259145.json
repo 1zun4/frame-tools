@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-05",
+  "change": "fix(phone): scale to the panel",
+  "tool": "omp",
+  "models": [
+    {
+      "model": "claude-opus-5-5",
+      "provider": "anthropic",
+      "tokens": { "input": 32, "cachedInput": 6790522, "cacheWrite": 16988, "output": 10631 },
+      "usd": 1.71
+    }
+  ]
+}

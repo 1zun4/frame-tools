@@ -1,0 +1,73 @@
+# frame-tools
+
+One Rust binary that runs on the PC (x86_64 musl) and on the Frame (aarch64 gnu). Frame-side commands called on
+a PC are forwarded over `ssh` to `~/.local/bin/frame-tools` on the Frame (`frame::forward`). While the 6 GHz adapter
+is up, `Config::frame` sends SSH over it (`HostName` plus `HostKeyAlias`): the Frame's router Wi-Fi crawls while it
+hosts the 6 GHz network.
+
+## Layout
+
+One folder per command (`android/`, `pc/`, `mirror/`), plus:
+
+- `utils/`: code any area uses. `host.rs` runs commands locally or over SSH (`sudo` falls back to `pkexec` without
+  a TTY, `systemctl` and `install_unit` act on user units), `web.rs` downloads, `files.rs` TOML edits and file
+  helpers, `flatpak.rs`. Look here before writing a helper.
+- `config.rs`: `~/.config/frame-tools/config.toml` (mode 600); `sync_to_frame` copies the PCs to the Frame's config.
+- `frame/`: setup, forwarding to the Frame, `steam.rs` (shortcuts through the client's CEF debugger on 127.0.0.1:8080).
+- `android/`: APKs through Lepton containers (`lepton.rs`).
+- `pc/`: one Sunshine instance per monitor (`capture=kwin`, port 47989 + 100 per monitor, `stream_audio =
+  disabled`), KDE monitor positions (`monitors.rs`), Lan Mouse.
+- `wayvr/`: WayVR install and unit (enabled with `gamescope-session.service`), its IPC (`ipc.rs`), the watch layout
+  (`watch.rs`) and its saved window state (`state.rs`, where the phone panel's place in front of the head is set).
+- `mirror/`: Moonlight and RustDesk panels as WayVR processes. `sources.rs` runs as `frame-tools-mirror.service`
+  next to WayVR and opens a panel when its PC or phone answers on its port, and closes it when it stops.
+  `arrange.rs` and `openvr.rs` turn panel placement into KDE monitor positions and Lan Mouse sides
+  (`frame-tools-arrange.service` on the PC, installed by `mirror start`).
+
+## Commands
+
+```sh
+cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+CROSS_CONTAINER_ENGINE=podman cross build --release --target aarch64-unknown-linux-gnu
+frame-tools setup --binary target/aarch64-unknown-linux-gnu/release/frame-tools
+```
+
+The Frame build is glibc: `mirror/openvr.rs` dlopens SteamVR's `libopenvr_api.so`, which a static musl binary
+cannot.
+
+## Gotchas
+
+- WayVR needs `LD_PRELOAD=/opt/steamvr/bin/linuxarm64/libopenvr_api.so`; its bundled OpenVR looks for `linux64`.
+- WayVR names window overlays after the Wayland app id, and every Moonlight window has the same one. Panels are told
+  apart by window size: each screen gets a unique size (`mirror::sizes`), and the one window WayVR restores at its
+  saved size is resized back (`mirror::windows`). OpenVR overlay keys are `wlx-` plus the WayVR name.
+- `flatpak run` moves the app into its own scope; panels pass `--die-with-parent` so they end with WayVR.
+- Moonlight on the Frame runs with `mdns=false`; Moonlight's `pair` never exits and is killed once `srvcert` shows
+  up in its config.
+- The Frame sleeps when idle and WayVR then renders about once a second, so OpenVR overlays of new windows appear late.
+- The watch is WayVR's own `watch.xml` of `wayvr::VERSION` (cached in `~/.cache/frame-tools`) plus
+  `assets/wayvr/watch.xml`, written to `~/.config/wayvr/theme/gui/`. Never put it inside `devices_root` (WayVR
+  rebuilds its children). `::ShellExec` runs with WayVR's environment, so the button uses the absolute binary path.
+- Headless WayVR starts with no window set shown, and saved window state only applies to windows of the shown set.
+  Floating windows follow WayVR's anchor, which starts at the playspace origin on the floor; only ShowHide moves it in
+  front of the head. `Ipc::summon` hides every set and runs ShowHide: `mirror run` calls it when it starts (then hides
+  `kbd`, which set 0 may hold) and when a PC turns on, as does the watch button. WayVR rewrites
+  `zz-saved-state.json5`, so it is only edited while WayVR is stopped.
+- RustDesk opens the session window at the size in its own `wm_RemoteDesktop`; fullscreen there made the phone a
+  desktop-sized panel, so `phone::command` resets it before every start.
+
+## agent-usage
+
+- Every commit made with an AI model adds its own file to `.agent-usage/`, recorded from the session logs of that
+  commit. Never edit or delete an existing file.
+- Every struct, enum, trait or free function a model wrote carries `@agent <model>` as the last tag of its doc
+  comment, naming the model that writes it. No other doc: `/// @agent claude-opus-5-5` on its own.
+- A model that later changes a function's logic adds its own tag; several models get one tag each, oldest first.
+  Renames, imports, formatting and moves add none. Tags move with the code.
+- Model ids as the provider names them, without provider prefix: `claude-opus-5-5`, `gpt-5.6-sol`.
+- Code people wrote with AI only assisting gets no tag. Code taken from elsewhere keeps the tags it had there.
+
+```sh
+agent-usage record <session log or folder> --from <first call of this change> --change "<commit subject>"
+agent-usage check --base origin/main
+```

@@ -1,0 +1,11 @@
+[Unit]
+Description=WayVR panels for frame-tools
+
+[Service]
+Environment=LD_PRELOAD=/opt/steamvr/bin/linuxarm64/libopenvr_api.so
+ExecStart=%h/Applications/WayVR.AppImage --openvr --headless --replace --log-to /tmp/wayvr.log
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=gamescope-session.service

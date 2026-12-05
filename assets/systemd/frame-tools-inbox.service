@@ -1,0 +1,7 @@
+[Unit]
+Description=Add APKs from the frame-tools inbox to Steam
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/frame-tools android inbox
+TimeoutStartSec=30min

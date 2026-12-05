@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch the frame-tools APK inbox
+
+[Path]
+DirectoryNotEmpty=%h/.local/share/Steam/lepton-apps/inbox
+MakeDirectory=yes
+
+[Install]
+WantedBy=default.target
