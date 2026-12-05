@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-05",
+  "change": "feat(heart-rate): wayvr watch",
+  "tool": "omp",
+  "models": [
+    {
+      "model": "claude-opus-5-5",
+      "provider": "anthropic",
+      "tokens": { "input": 605, "cachedInput": 37058602, "cacheWrite": 110205, "output": 69528 },
+      "usd": 9.69
+    }
+  ]
+}

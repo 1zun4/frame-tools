@@ -15,6 +15,7 @@ mod beat_saber;
 mod config;
 mod doctor;
 mod frame;
+mod heart_rate;
 mod link;
 mod mirror;
 mod pc;
@@ -49,6 +50,8 @@ enum Command {
     Mirror(mirror::Command),
     #[command(subcommand, about = "Modded Beat Saber running natively on the Frame")]
     BeatSaber(beat_saber::Command),
+    #[command(subcommand, about = "Your heart rate from a Bluetooth band, live on the WayVR watch")]
+    HeartRate(heart_rate::Command),
     #[command(about = "Check the Frame, the link and the PCs, and say how to fix what is off")]
     Doctor,
     #[command(about = "Print shell completions")]
@@ -78,6 +81,7 @@ fn run(cli: Cli) -> Result<()> {
         Command::Phone(command) => phone::run(command, &mut config),
         Command::Mirror(command) => mirror::run(command, &config),
         Command::BeatSaber(command) => beat_saber::run(command, &config),
+        Command::HeartRate(command) => heart_rate::run(command, &config),
         Command::Doctor => doctor::run(&config),
         Command::Completions { shell } => {
             generate(shell, &mut Cli::command(), "frame-tools", &mut stdout());

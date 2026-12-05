@@ -143,4 +143,8 @@ impl Ipc {
         self.send(&json!({ "WlxSwitchSet": null }))?;
         self.send(&json!("WlxShowHide"))
     }
+
+    pub fn modify_panel(&mut self, overlay: &str, element: &str, command: Value) -> Result<()> {
+        self.send(&json!({ "WlxPanelModify": { "overlay": overlay, "element": element, "command": command } }))
+    }
 }

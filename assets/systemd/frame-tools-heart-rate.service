@@ -1,0 +1,12 @@
+[Unit]
+Description=Heart rate on the WayVR watch for frame-tools
+After=frame-tools-wayvr.service
+PartOf=frame-tools-wayvr.service
+
+[Service]
+ExecStart=%h/.local/bin/frame-tools heart-rate run
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=frame-tools-wayvr.service

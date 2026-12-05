@@ -2,4 +2,10 @@
         <Button id="frame_tools_screens" macro="button_style" tooltip_str="PC screens" tooltip_side="left" _press="::ShellExec FRAME_TOOLS mirror toggle >/dev/null 2>&amp;1">
           <sprite width="40" height="40" src_builtin="@/edit/screen.svg" />
         </Button>
+        <div id="heart_rate_root" display="none" interactable="0">
+          <rectangle macro="decorative_rect" padding_top="4" padding_bottom="4" align_items="center" gap="8">
+            <label id="heart_rate" text="--" size="24" weight="bold" color="danger" />
+            <label text="BPM" size="16" weight="bold" color="on_background_variant" />
+          </rectangle>
+        </div>
       </div>

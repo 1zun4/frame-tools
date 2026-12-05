@@ -1,12 +1,15 @@
 use std::fs;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use anyhow::{Context, Result};
+use serde_json::json;
 
 use crate::frame;
 use crate::utils::host::home;
 use crate::utils::web::fetch;
 use crate::wayvr::VERSION;
+use crate::wayvr::ipc::Ipc;
 
 /// @agent claude-opus-5-5
 pub fn path() -> PathBuf {
@@ -38,6 +41,33 @@ fn with_block(layout: &str, block: &str) -> Result<String> {
         .context("WayVR's watch layout changed, frame-tools cannot add to it")?;
     let line = layout[..anchor].rfind('\n').map_or(0, |newline| newline + 1);
     Ok(format!("{}{block}{}", &layout[..line], &layout[line..]))
+}
+
+/// @agent claude-opus-5-5
+#[derive(Default)]
+pub struct Watch {
+    ipc: Option<Ipc>,
+}
+
+impl Watch {
+    pub fn show(&mut self, root: &str, label: &str, text: Option<&str>) -> Result<()> {
+        let sent = self.send(root, label, text);
+        if sent.is_err() {
+            self.ipc = None;
+        }
+        sent
+    }
+
+    fn send(&mut self, root: &str, label: &str, text: Option<&str>) -> Result<()> {
+        if self.ipc.is_none() {
+            self.ipc = Some(Ipc::connect(Duration::ZERO)?);
+        }
+        let ipc = self.ipc.as_mut().expect("connected above");
+        if let Some(text) = text {
+            ipc.modify_panel("watch", label, json!({ "SetText": text }))?;
+        }
+        ipc.modify_panel("watch", root, json!({ "SetVisible": text.is_some() }))
+    }
 }
 
 #[cfg(test)]

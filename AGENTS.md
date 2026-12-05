@@ -7,7 +7,7 @@ hosts the 6 GHz network.
 
 ## Layout
 
-One folder per command (`android/`, `pc/`, `mirror/`, `beat_saber/`), plus:
+One folder per command (`android/`, `pc/`, `mirror/`, `beat_saber/`, `heart_rate/`), plus:
 
 - `utils/`: code any area uses. `host.rs` runs commands locally or over SSH (`sudo` falls back to `pkexec` without
   a TTY, `systemctl` and `install_unit` act on user units), `web.rs` downloads and GitHub releases, `files.rs`
@@ -27,6 +27,8 @@ One folder per command (`android/`, `pc/`, `mirror/`, `beat_saber/`), plus:
   with DaVarga's BSManager fork (`bsmanager.rs`: its `install.sh --appimage`, downloaded on the PC and copied over).
   The Yoga mod ships `Libs/Native/yoga.dll` for x64 only, which breaks BeatLeader's UI and greys out Play; the release
   builds an ARM64 one from `.github/yoga/` and `beat-saber launch` swaps it in (`yoga.rs`).
+- `heart_rate/`: a BLE heart rate band read with `miband-heart-rate` (1zun4/miband-heart-rate, used as a library),
+  shown on the WayVR watch.
 
 ## Commands
 
@@ -37,7 +39,8 @@ frame-tools setup --binary target/aarch64-unknown-linux-gnu/release/frame-tools
 ```
 
 The Frame build is glibc: `mirror/openvr.rs` dlopens SteamVR's `libopenvr_api.so`, which a static musl binary
-cannot.
+cannot. libdbus (BlueZ, through bluest and bluer) is built from source (`dbus/vendored`); the musl build needs
+`musl-gcc`.
 
 ## Gotchas
 
@@ -63,6 +66,7 @@ cannot.
   `zz-saved-state.json5`, so it is only edited while WayVR is stopped.
 - RustDesk opens the session window at the size in its own `wm_RemoteDesktop`; fullscreen there made the phone a
   desktop-sized panel, so `phone::command` resets it before every start.
+- bluest calls `block_in_place`: the heart rate reader needs tokio's multi-thread runtime.
 
 ## agent-usage
 
