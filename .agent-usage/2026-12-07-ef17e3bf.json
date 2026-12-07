@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-07",
+  "change": "fix(beat-saber): start steamvr first",
+  "tool": "omp",
+  "models": [
+    {
+      "model": "claude-opus-5-5",
+      "provider": "anthropic",
+      "tokens": { "input": 68, "cachedInput": 13769162, "cacheWrite": 47196, "output": 20812 },
+      "usd": 3.55
+    }
+  ]
+}

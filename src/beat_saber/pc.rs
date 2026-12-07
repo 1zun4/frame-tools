@@ -182,6 +182,7 @@ pub fn launch(view: &Path, command: &[OsString]) -> Result<()> {
     build_view(view, &instance, &base)?;
     steam::use_steamvr_for_openxr()?;
     let lock = Lock::take(&instance)?;
+    steam::start_steamvr()?;
     let here =
         PathBuf::from(env::var_os("STEAM_COMPAT_DATA_PATH").context("Steam did not start Beat Saber with Proton")?)
             .join(LOCAL_LOW);

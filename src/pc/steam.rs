@@ -1,11 +1,11 @@
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
+use serde_json::json;
 
 use crate::utils::host::{Host, Run, home};
 use crate::utils::vdf::{self, Value};
@@ -31,15 +31,37 @@ pub fn use_steamvr_for_openxr() -> Result<()> {
     let config =
         if is_flatpak() { home().join(".var/app").join(FLATPAK).join("config") } else { home().join(".config") };
     let active = config.join("openxr/1/active_runtime.json");
-    if active.exists() {
-        return Ok(());
-    }
-    let runtime = root().join("steamapps/common/SteamVR/steamxr_linux64.json");
-    if !runtime.exists() {
+    let steamvr = root().join("steamapps/common/SteamVR");
+    if !steamvr.join("bin/linux64/vrclient.so").exists() {
         bail!("SteamVR is not installed in this PC's Steam");
     }
+    let runtime = json!({
+        "file_format_version": "1.0.0",
+        "runtime": {
+            "name": "SteamVR",
+            "VALVE_runtime_is_steamvr": true,
+            "library_path": steamvr.join("bin/linux64/vrclient.so"),
+        }
+    });
+    let _ = fs::remove_file(&active);
     fs::create_dir_all(active.parent().expect("runtime file has a folder"))?;
-    symlink(runtime, active)?;
+    fs::write(active, serde_json::to_string_pretty(&runtime)?)?;
+    Ok(())
+}
+
+/// @agent claude-opus-5-5
+pub fn start_steamvr() -> Result<()> {
+    let is_up = |name: &str| Command::new("pgrep").args(["-x", name]).succeeds();
+    if !is_up("vrserver") {
+        Command::new("steam").arg("steam://run/250820").stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
+    }
+    let deadline = Instant::now() + Duration::from_secs(90);
+    while !is_up("vrcompositor") {
+        if Instant::now() > deadline {
+            bail!("the Frame did not connect to SteamVR on this PC");
+        }
+        sleep(Duration::from_secs(1));
+    }
     Ok(())
 }
 

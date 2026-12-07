@@ -37,7 +37,8 @@ One folder per command (`android/`, `pc/`, `mirror/`, `beat_saber/`, `heart_rate
   `.bs-arm64/added` ones, and with the x64 yoga. It sits at the PC Steam's `steamapps/common/Beat Saber` with the
   Frame's `appmanifest_620980.acf` (a pinned beta, so Steam never updates through the symlinks), so the Frame offers
   to stream Beat Saber from the PC; a non-Steam shortcut is never offered. Its launch options start a copy
-  of frame-tools that rebuilds that folder, points OpenXR at SteamVR (setup also opens ufw for Steam streaming and
+  of frame-tools that rebuilds that folder, writes SteamVR as the OpenXR runtime, starts SteamVR and waits for the Frame to connect to it (Steam only
+  starts the game for a VR stream, and Proton sets up OpenXR only when SteamVR runs; setup also opens ufw for Steam streaming and
   vrlink, UDP 10400), copies the player files in and out of the Proton
   prefix (the game replaces them, so no symlinks), and holds `.frame-tools-lock` in the instance so the Frame and a PC
   never play at once.
