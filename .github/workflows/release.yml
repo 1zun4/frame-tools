@@ -37,11 +37,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - run: .github/yoga/build.sh yoga-arm64.dll
+      - run: .github/yoga/build.sh aarch64 yoga-arm64.dll && .github/yoga/build.sh x86_64 yoga-x64.dll
       - uses: actions/upload-artifact@v5
         with:
-          name: yoga-arm64.dll
-          path: yoga-arm64.dll
+          name: yoga
+          path: yoga-*.dll
 
   publish:
     needs: [build, yoga]
@@ -53,4 +53,4 @@ jobs:
           merge-multiple: true
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" frame-tools-* yoga-arm64.dll --repo "$GITHUB_REPOSITORY" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" frame-tools-* yoga-*.dll --repo "$GITHUB_REPOSITORY" --generate-notes

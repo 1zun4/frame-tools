@@ -33,6 +33,7 @@ frame-tools setup
 | `frame-tools mirror start` | Opens the panels once; after that a PC's screens open when it turns on, close while a game runs, and the screen button on the watch shows or hides them. Moving a panel moves its monitor and the mouse crossing on the PC. A mouse and keyboard plugged into the Frame drive the PCs |
 | `frame-tools beat-saber install` | Copies your modded Beat Saber; Beat Saber in the Steam library then starts it natively |
 | `frame-tools beat-saber manage` | Opens BSManager in the Frame to add mods, maps, sabers and playlists |
+| `frame-tools beat-saber pc` | Plays the Frame's Beat Saber with its mods, maps and scores on this PC, streamed to the Frame by Steam; the game and its data stay on the Frame |
 | `frame-tools heart-rate start` | Shows the heart rate of a Bluetooth band (heart rate broadcast on) on the WayVR watch |
 | `frame-tools doctor` | Checks the Frame, the link and the PCs |
 

@@ -1,6 +1,5 @@
 use std::ffi::OsString;
 use std::fs;
-use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process;
 use std::time::Duration;
@@ -10,6 +9,7 @@ use clap::Subcommand;
 use cliclack::log;
 
 use crate::beat_saber::bs_arm64::RELEASE_FILE;
+use crate::beat_saber::lock::Lock;
 use crate::config::Config;
 use crate::frame::{self, steam};
 use crate::utils::files::newest;
@@ -18,6 +18,8 @@ use crate::wayvr;
 
 mod bs_arm64;
 pub mod bsmanager;
+mod lock;
+mod pc;
 mod yoga;
 
 const PROTON: &str = ".local/share/Steam/steamapps/common/Proton 11.0 (ARM64)";
@@ -36,6 +38,10 @@ pub enum Command {
     Status,
     #[command(about = "Open BSManager in the Frame to add mods, maps, sabers and playlists")]
     Manage,
+    #[command(
+        about = "Play the Frame's Beat Saber with its mods, maps and scores on this PC, streamed to the Frame by Steam"
+    )]
+    Pc,
     #[command(hide = true)]
     Launch {
         instance: PathBuf,
@@ -48,15 +54,16 @@ pub enum Command {
 pub fn run(command: Command, config: &Config) -> Result<()> {
     if !frame::is_local() {
         let frame = config.frame();
-        if matches!(command, Command::Install | Command::Manage) {
-            bsmanager::upload(&frame, matches!(command, Command::Install))?;
-        }
         let action = match command {
+            Command::Pc => return pc::install(config),
+            Command::Launch { instance, command } => return pc::launch(&instance, &command),
             Command::Install => "install",
             Command::Status => "status",
             Command::Manage => "manage",
-            Command::Launch { .. } => bail!("this command only runs on the Frame"),
         };
+        if action != "status" {
+            bsmanager::upload(&frame, action == "install")?;
+        }
         return frame::forward(&frame, &["beat-saber", action]);
     }
     match command {
@@ -71,15 +78,20 @@ pub fn run(command: Command, config: &Config) -> Result<()> {
             log::success("BSManager is open in the Frame")?;
             Ok(())
         }
+        Command::Pc => bail!("run this on the PC that should run Beat Saber"),
         Command::Launch { instance, .. } => {
             match yoga::replace_x64(&instance) {
                 Ok(true) => log::info("yoga.dll is now the ARM64 build")?,
                 Ok(false) => {}
                 Err(error) => log::warning(format!("yoga.dll stays x64, BeatLeader's menus break: {error:#}"))?,
             }
-            Err(bs_arm64::command(&bs_arm64::script(&instance)?, &["launch", &instance.to_string_lossy()])
-                .exec()
-                .into())
+            let lock = Lock::take(&instance)?;
+            let status = lock.hold(&mut bs_arm64::command(
+                &bs_arm64::script(&instance)?,
+                &["launch", &instance.to_string_lossy()],
+            ))?;
+            drop(lock);
+            process::exit(status.code().unwrap_or(1))
         }
     }
 }

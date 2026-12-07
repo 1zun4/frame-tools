@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-07",
+  "change": "feat(beat-saber): play on a pc",
+  "tool": "omp",
+  "models": [
+    {
+      "model": "claude-opus-5-5",
+      "provider": "anthropic",
+      "tokens": { "input": 56, "cachedInput": 10041217, "cacheWrite": 72252, "output": 55311 },
+      "usd": 3.69
+    }
+  ]
+}

@@ -14,6 +14,7 @@ use crate::utils::host::{Host, Run, secret};
 pub mod lan_mouse;
 pub mod monitors;
 pub mod sound;
+pub mod steam;
 pub mod sunshine;
 
 const PACKAGES: [(&str, &str); 5] = [

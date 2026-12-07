@@ -16,7 +16,8 @@ One folder per command (`android/`, `pc/`, `mirror/`, `beat_saber/`, `heart_rate
 - `frame/`: setup, forwarding to the Frame, `steam.rs` (shortcuts through the client's CEF debugger on 127.0.0.1:8080).
 - `android/`: APKs through Lepton containers (`lepton.rs`).
 - `pc/`: one Sunshine instance per monitor (`capture=kwin`, port 47989 + 100 per monitor, `stream_audio =
-  disabled`), KDE monitor positions (`monitors.rs`), Lan Mouse.
+  disabled`), KDE monitor positions (`monitors.rs`), Lan Mouse, the PC's Steam client (`steam.rs`: shortcuts.vdf and
+  config.vdf, edited while Steam is closed).
 - `wayvr/`: WayVR install and unit (enabled with `gamescope-session.service`), its IPC (`ipc.rs`), the watch layout
   (`watch.rs`) and its saved window state (`state.rs`, where the phone panel's place in front of the head is set).
 - `mirror/`: Moonlight and RustDesk panels as WayVR processes. `sources.rs` runs as `frame-tools-mirror.service`
@@ -29,7 +30,13 @@ One folder per command (`android/`, `pc/`, `mirror/`, `beat_saber/`, `heart_rate
 - `beat_saber/`: native copy in `BSManager/BSInstances/<version>` through DaVarga's bs-arm64 (`bs_arm64.rs`), managed
   with DaVarga's BSManager fork (`bsmanager.rs`: its `install.sh --appimage`, downloaded on the PC and copied over).
   The Yoga mod ships `Libs/Native/yoga.dll` for x64 only, which breaks BeatLeader's UI and greys out Play; the release
-  builds an ARM64 one from `.github/yoga/` and `beat-saber launch` swaps it in (`yoga.rs`).
+  builds ARM64 and x64 ones from `.github/yoga/` and `beat-saber launch` swaps the ARM64 one in (`yoga.rs`).
+  `pc.rs` plays that instance on a PC: `frame-tools-beat-saber.service` mounts the Frame's `BSManager` folder with
+  sshfs next to Steam's folder (so a Flatpak Steam sees it), and a folder of symlinks into it stands in for the game,
+  with bs-arm64's `.bs-arm64/backup` x64 files, without its `.bs-arm64/added` ones, and with the x64 yoga. A non-Steam
+  shortcut with `steam_appid.txt` starts it through a copy of frame-tools that rebuilds that folder, copies the player
+  files in and out of the Proton prefix (the game replaces them, so no symlinks), and holds `.frame-tools-lock` in the
+  instance so the Frame and a PC never play at once.
 - `heart_rate/`: a BLE heart rate band read with `miband-heart-rate` (1zun4/miband-heart-rate, used as a library),
   shown on the WayVR watch.
 

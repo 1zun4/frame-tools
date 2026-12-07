@@ -1,0 +1,13 @@
+[Unit]
+Description=The Frame's Beat Saber for this PC, for frame-tools
+After=network-online.target
+
+[Service]
+ExecStartPre=/usr/bin/mkdir -p MOUNT
+ExecStart=/usr/bin/sshfs -f FRAME:.local/share/BSManager MOUNT -o follow_symlinks,reconnect,idmap=user,max_conns=4,ServerAliveInterval=10,ServerAliveCountMax=3,BatchMode=yes
+ExecStopPost=-/usr/bin/fusermount3 -u -z MOUNT
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=default.target
