@@ -160,7 +160,7 @@ pub fn dongle_address() -> Option<String> {
 }
 
 /// @agent claude-opus-5-5
-fn ssh_address(frame: &Host) -> Result<String> {
+pub fn ssh_address(frame: &Host) -> Result<String> {
     let connection = frame.shell("echo $SSH_CONNECTION").text()?;
     connection.split_whitespace().nth(2).map(str::to_owned).context("the Frame does not answer over SSH")
 }

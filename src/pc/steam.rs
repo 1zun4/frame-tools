@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 
-use crate::utils::host::{Run, home};
+use crate::utils::host::{Host, Run, home};
 use crate::utils::vdf::{self, Value};
 
 const FLATPAK: &str = "com.valvesoftware.Steam";
@@ -48,6 +48,21 @@ pub fn use_steamvr_for_openxr() -> Result<()> {
     fs::create_dir_all(active.parent().expect("runtime file has a folder"))?;
     symlink(runtime, active)?;
     Ok(())
+}
+
+/// @agent claude-opus-5-5
+pub fn open_firewall(frame_addresses: &[String]) -> Result<()> {
+    if !Command::new("systemctl").args(["is-active", "--quiet", "ufw"]).succeeds() {
+        return Ok(());
+    }
+    let rules: Vec<String> = frame_addresses
+        .iter()
+        .flat_map(|address| {
+            [("27031:27036", "udp"), ("27036:27037", "tcp"), ("10400", "udp")]
+                .map(|(ports, proto)| format!("ufw allow from {address} to any port {ports} proto {proto}"))
+        })
+        .collect();
+    Host::Local.sudo(&rules.join(" && "))
 }
 
 /// @agent claude-opus-5-5

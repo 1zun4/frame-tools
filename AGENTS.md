@@ -35,7 +35,8 @@ One folder per command (`android/`, `pc/`, `mirror/`, `beat_saber/`, `heart_rate
   sshfs next to Steam's folder (so a Flatpak Steam sees it), and a folder of symlinks into it stands in for the game,
   with bs-arm64's `.bs-arm64/backup` x64 files (not its managed `Libs`, which mods update), without its
   `.bs-arm64/added` ones, and with the x64 yoga. A non-Steam shortcut with `steam_appid.txt` starts it through a copy
-  of frame-tools that rebuilds that folder, points OpenXR at SteamVR, copies the player files in and out of the Proton
+  of frame-tools that rebuilds that folder, points OpenXR at SteamVR (setup also opens ufw for Steam streaming and
+  vrlink, UDP 10400), copies the player files in and out of the Proton
   prefix (the game replaces them, so no symlinks), and holds `.frame-tools-lock` in the instance so the Frame and a PC
   never play at once.
 - `heart_rate/`: a BLE heart rate band read with `miband-heart-rate` (1zun4/miband-heart-rate, used as a library),

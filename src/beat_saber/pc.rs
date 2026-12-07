@@ -16,6 +16,7 @@ use crate::beat_saber::LOCAL_LOW;
 use crate::beat_saber::lock::Lock;
 use crate::config::Config;
 use crate::frame;
+use crate::link;
 use crate::pc::steam::{self, Shortcut};
 use crate::utils::host::{Host, Run};
 
@@ -57,6 +58,11 @@ pub fn install(config: &Config) -> Result<()> {
 
     fs::copy(frame::release_asset("yoga-x64.dll")?, base.join("yoga-x64.dll"))?;
     steam::use_steamvr_for_openxr()?;
+    let frame_addresses: Vec<String> =
+        [link::dongle_address(), link::ssh_address(&Host::new(&config.frame)).ok()].into_iter().flatten().collect();
+    if let Err(error) = steam::open_firewall(&frame_addresses) {
+        log::warning(format!("The firewall stays closed for Steam's VR stream, {error:#}"))?;
+    }
     let wrapper = base.join("frame-tools");
     let part = wrapper.with_extension("part");
     fs::copy(env::current_exe()?, &part)?;

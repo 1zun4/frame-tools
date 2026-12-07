@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-07",
+  "change": "fix(beat-saber): open steam vr ports",
+  "tool": "omp",
+  "models": [
+    {
+      "model": "claude-opus-5-5",
+      "provider": "anthropic",
+      "tokens": { "input": 64, "cachedInput": 11206948, "cacheWrite": 398932, "output": 13978 },
+      "usd": 5.71
+    }
+  ]
+}
