@@ -6,6 +6,7 @@ use std::time::Duration;
 use anyhow::Result;
 
 use crate::config::{Config, Pc};
+use crate::frame::steam;
 use crate::mirror::moonlight::MOONLIGHT;
 use crate::mirror::{PHONE, sizes};
 use crate::pc::sunshine::Screen;
@@ -83,12 +84,18 @@ pub fn follow() -> Result<()> {
     ipc.summon()?;
     ipc.set_visible("kbd", false)?;
     let mut was_on: HashMap<String, bool> = HashMap::new();
+    let mut was_playing = false;
     loop {
         let config = Config::load()?;
         let open = ipc.processes()?;
+        let playing = steam::is_game_running();
+        if playing != was_playing {
+            println!("{}", if playing { "A game started, closing the panels" } else { "The game ended" });
+            was_playing = playing;
+        }
         for source in sources(&config) {
             let label = source.label();
-            let on = source.is_on();
+            let on = !playing && source.is_on();
             let before = was_on.insert(label.clone(), on).unwrap_or(false);
             let process = open.iter().find(|process| process.label.as_deref() == Some(label.as_str()));
             match (on, before, process) {

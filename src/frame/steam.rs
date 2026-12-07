@@ -76,6 +76,19 @@ pub fn wait(timeout: Duration) -> Result<()> {
 }
 
 /// @agent claude-opus-5-5
+pub fn is_game_running() -> bool {
+    fs::read_dir("/proc").is_ok_and(|entries| {
+        entries.flatten().any(|entry| {
+            fs::read(entry.path().join("cmdline")).is_ok_and(|cmdline| {
+                let mut args = cmdline.split(|&byte| byte == 0);
+                args.next().is_some_and(|program| program.ends_with(b"/reaper"))
+                    && args.next() == Some(b"SteamLaunch".as_slice())
+            })
+        })
+    })
+}
+
+/// @agent claude-opus-5-5
 pub fn devkit_games() -> PathBuf {
     home().join("devkit-game")
 }
