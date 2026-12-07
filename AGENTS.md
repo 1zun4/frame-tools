@@ -34,7 +34,9 @@ One folder per command (`android/`, `pc/`, `mirror/`, `beat_saber/`, `heart_rate
   `pc.rs` plays that instance on a PC: `frame-tools-beat-saber.service` mounts the Frame's `BSManager` folder with
   sshfs next to Steam's folder (so a Flatpak Steam sees it), and a folder of symlinks into it stands in for the game,
   with bs-arm64's `.bs-arm64/backup` x64 files (not its managed `Libs`, which mods update), without its
-  `.bs-arm64/added` ones, and with the x64 yoga. A non-Steam shortcut with `steam_appid.txt` starts it through a copy
+  `.bs-arm64/added` ones, and with the x64 yoga. It sits at the PC Steam's `steamapps/common/Beat Saber` with the
+  Frame's `appmanifest_620980.acf` (a pinned beta, so Steam never updates through the symlinks), so the Frame offers
+  to stream Beat Saber from the PC; a non-Steam shortcut is never offered. Its launch options start a copy
   of frame-tools that rebuilds that folder, points OpenXR at SteamVR (setup also opens ufw for Steam streaming and
   vrlink, UDP 10400), copies the player files in and out of the Proton
   prefix (the game replaces them, so no symlinks), and holds `.frame-tools-lock` in the instance so the Frame and a PC

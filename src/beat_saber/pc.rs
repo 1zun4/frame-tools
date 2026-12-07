@@ -17,7 +17,7 @@ use crate::beat_saber::lock::Lock;
 use crate::config::Config;
 use crate::frame;
 use crate::link;
-use crate::pc::steam::{self, Shortcut};
+use crate::pc::steam;
 use crate::utils::host::{Host, Run};
 
 const UNIT: &str = "frame-tools-beat-saber.service";
@@ -68,8 +68,12 @@ pub fn install(config: &Config) -> Result<()> {
     fs::copy(env::current_exe()?, &part)?;
     fs::set_permissions(&part, fs::Permissions::from_mode(0o755))?;
     fs::rename(&part, &wrapper)?;
-    let view = base.join("Beat Saber");
+    let view = steam::root().join("steamapps/common/Beat Saber");
+    if fs::symlink_metadata(view.join("Beat Saber.exe")).is_ok_and(|meta| !meta.is_symlink()) {
+        bail!("Beat Saber is installed in this PC's Steam already, uninstall it there first");
+    }
     build_view(&view, &instance, &base)?;
+    let manifest = config.frame().read(".local/share/Steam/steamapps/appmanifest_620980.acf")?;
 
     let was_running = steam::is_running();
     if was_running {
@@ -80,20 +84,20 @@ pub fn install(config: &Config) -> Result<()> {
         }
         steam::shutdown()?;
     }
-    let launch_options = format!(
-        "{} beat-saber launch {} %command%",
-        shell_words::quote(&wrapper.to_string_lossy()),
-        shell_words::quote(&view.to_string_lossy())
-    );
-    steam::add_shortcut(&Shortcut {
-        name: "Beat Saber",
-        exe: &view.join("Beat Saber.exe"),
-        launch_options: &launch_options,
-    })?;
+    fs::write(steam::root().join("steamapps/appmanifest_620980.acf"), manifest)?;
+    steam::remove_shortcut("Beat Saber")?;
+    steam::set_launch_options(
+        620_980,
+        &format!(
+            "{} beat-saber launch {} %command%",
+            shell_words::quote(&wrapper.to_string_lossy()),
+            shell_words::quote(&view.to_string_lossy())
+        ),
+    )?;
     if was_running {
         steam::start()?;
     }
-    outro("Connect the Frame to this PC through Steam and start Beat Saber from this PC's library")?;
+    outro("Beat Saber in the Frame's library can now be streamed from this PC")?;
     Ok(())
 }
 
@@ -127,7 +131,6 @@ fn build_view(view: &Path, instance: &Path, base: &Path) -> Result<()> {
         .collect();
     skipped.extend([".bs-arm64", ".frame-tools-lock"].map(PathBuf::from));
     link(view, instance, Path::new(""), &overrides, &skipped)?;
-    fs::write(view.join("steam_appid.txt"), "620980")?;
     Ok(())
 }
 
@@ -172,11 +175,11 @@ fn link(
 
 /// @agent claude-opus-5-5
 pub fn launch(view: &Path, command: &[OsString]) -> Result<()> {
-    let base = view.parent().context("the game folder has no parent")?;
+    let base = base();
     let instance = instance(&base.join("frame")).with_context(|| {
         format!("the Frame's Beat Saber is not reachable, is the Frame awake? See: journalctl --user -u {UNIT}")
     })?;
-    build_view(view, &instance, base)?;
+    build_view(view, &instance, &base)?;
     steam::use_steamvr_for_openxr()?;
     let lock = Lock::take(&instance)?;
     let here =

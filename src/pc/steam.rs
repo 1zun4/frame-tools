@@ -1,6 +1,6 @@
 use std::fs;
 use std::os::unix::fs::symlink;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
@@ -11,13 +11,6 @@ use crate::utils::host::{Host, Run, home};
 use crate::utils::vdf::{self, Value};
 
 const FLATPAK: &str = "com.valvesoftware.Steam";
-
-/// @agent claude-opus-5-5
-pub struct Shortcut<'a> {
-    pub name: &'a str,
-    pub exe: &'a Path,
-    pub launch_options: &'a str,
-}
 
 /// @agent claude-opus-5-5
 fn is_flatpak() -> bool {
@@ -108,97 +101,105 @@ pub fn start() -> Result<()> {
 }
 
 /// @agent claude-opus-5-5
-fn shortcut_appid(shortcut: &Shortcut) -> u32 {
-    let exe = format!("\"{}\"", shortcut.exe.display());
-    crc32fast::hash(format!("{exe}{}", shortcut.name).as_bytes()) | 0x8000_0000
-}
-
-/// @agent claude-opus-5-5
-pub fn add_shortcut(shortcut: &Shortcut) -> Result<u32> {
-    let appid = shortcut_appid(shortcut);
-    let users = fs::read_dir(root().join("userdata")).context("Steam on this PC has no user yet")?;
-    for user in users.flatten().filter(|user| user.file_name() != "0") {
+pub fn remove_shortcut(name: &str) -> Result<()> {
+    let Ok(users) = fs::read_dir(root().join("userdata")) else {
+        return Ok(());
+    };
+    for user in users.flatten() {
         let path = user.path().join("config/shortcuts.vdf");
-        let mut file = match fs::read(&path) {
-            Ok(bytes) => vdf::parse(&bytes)?,
-            Err(_) => Value::Map(vec![("shortcuts".to_owned(), Value::Map(Vec::new()))]),
-        };
-        let Some(Value::Map(entries)) = file.get_mut("shortcuts") else {
-            bail!("{} has no shortcuts list", path.display());
-        };
-        entries.retain(|(_, entry)| entry.get("AppName") != Some(&Value::Text(shortcut.name.to_owned())));
+        let Ok(bytes) = fs::read(&path) else { continue };
+        let mut file = vdf::parse(&bytes)?;
+        let Some(Value::Map(entries)) = file.get_mut("shortcuts") else { continue };
+        let before = entries.len();
+        entries.retain(|(_, entry)| entry.get("AppName") != Some(&Value::Text(name.to_owned())));
+        if entries.len() == before {
+            continue;
+        }
         for (index, (key, _)) in entries.iter_mut().enumerate() {
             *key = index.to_string();
         }
-        let dir = shortcut.exe.parent().expect("exe has a folder");
-        entries.push((
-            entries.len().to_string(),
-            Value::Map(vec![
-                ("appid".to_owned(), Value::Int(appid)),
-                ("AppName".to_owned(), Value::Text(shortcut.name.to_owned())),
-                ("Exe".to_owned(), Value::Text(format!("\"{}\"", shortcut.exe.display()))),
-                ("StartDir".to_owned(), Value::Text(format!("\"{}\"", dir.display()))),
-                ("icon".to_owned(), Value::Text(String::new())),
-                ("ShortcutPath".to_owned(), Value::Text(String::new())),
-                ("LaunchOptions".to_owned(), Value::Text(shortcut.launch_options.to_owned())),
-                ("IsHidden".to_owned(), Value::Int(0)),
-                ("AllowDesktopConfig".to_owned(), Value::Int(1)),
-                ("AllowOverlay".to_owned(), Value::Int(1)),
-                ("OpenVR".to_owned(), Value::Int(1)),
-                ("Devkit".to_owned(), Value::Int(0)),
-                ("DevkitGameID".to_owned(), Value::Text(String::new())),
-                ("DevkitOverrideAppID".to_owned(), Value::Int(0)),
-                ("LastPlayTime".to_owned(), Value::Int(0)),
-                ("FlatpakAppID".to_owned(), Value::Text(String::new())),
-                ("tags".to_owned(), Value::Map(Vec::new())),
-            ]),
-        ));
-        fs::create_dir_all(path.parent().expect("config has a folder"))?;
         fs::write(&path, vdf::write(&file))?;
     }
-    set_compat_tool(appid, "proton_experimental")?;
-    Ok(appid)
-}
-
-/// @agent claude-opus-5-5
-fn set_compat_tool(appid: u32, tool: &str) -> Result<()> {
-    let path = root().join("config/config.vdf");
-    let text = fs::read_to_string(&path).with_context(|| format!("could not read {}", path.display()))?;
-    let updated = with_compat_tool(&text, appid, tool).context("Steam's config.vdf has no CompatToolMapping")?;
-    fs::write(&path, updated)?;
     Ok(())
 }
 
 /// @agent claude-opus-5-5
-fn with_compat_tool(config: &str, appid: u32, tool: &str) -> Option<String> {
-    let key = format!("\"{appid}\"");
-    let start = config.find("\"CompatToolMapping\"")?;
-    let open = start + config[start..].find('{')?;
-    if config[open..].lines().take_while(|line| line.trim() != "}").any(|line| line.trim() == key) {
-        return Some(config.to_owned());
+pub fn set_launch_options(appid: u32, launch_options: &str) -> Result<()> {
+    let users = fs::read_dir(root().join("userdata")).context("Steam on this PC has no user yet")?;
+    for user in users.flatten().filter(|user| user.file_name() != "0") {
+        let path = user.path().join("config/localconfig.vdf");
+        let Ok(text) = fs::read_to_string(&path) else { continue };
+        let updated = with_launch_options(&text, appid, launch_options)
+            .with_context(|| format!("{} has no apps list", path.display()))?;
+        fs::write(&path, updated)?;
     }
-    let indent = config[..start].rsplit('\n').next().unwrap_or_default();
-    let inner = format!("{indent}\t");
-    let entry = format!(
-        "\n{inner}{key}\n{inner}{{\n{inner}\t\"name\"\t\t\"{tool}\"\n{inner}\t\"config\"\t\t\"\"\n{inner}\t\"priority\"\t\t\"250\"\n{inner}}}"
-    );
-    let mut updated = config.to_owned();
-    updated.insert_str(open + 1, &entry);
-    Some(updated)
+    Ok(())
+}
+
+/// @agent claude-opus-5-5
+fn with_launch_options(config: &str, appid: u32, launch_options: &str) -> Option<String> {
+    let escaped = launch_options.replace('\\', "\\\\").replace('"', "\\\"");
+    let steam = config.find("\"Valve\"").and_then(|valve| config[valve..].find("\"Steam\"").map(|at| valve + at))?;
+    let apps = steam + config[steam..].find("\n\t\t\t\t\"apps\"")? + 1;
+    let open = apps + config[apps..].find('{')?;
+    let close = open + block_end(&config[open..])?;
+    let key = format!("\"{appid}\"");
+    let mut lines: Vec<String> = config[open + 1..close].lines().map(str::to_owned).collect();
+    let line = format!("\t\t\t\t\t\t\"LaunchOptions\"\t\t\"{escaped}\"");
+    match lines.iter().position(|line| line.trim() == key) {
+        Some(at) => {
+            let end = at + lines[at..].iter().position(|line| line.trim() == "}" && line.starts_with("\t\t\t\t\t}"))?;
+            match lines[at..end].iter().position(|line| line.trim_start().starts_with("\"LaunchOptions\"")) {
+                Some(existing) => lines[at + existing] = line,
+                None => lines.insert(end, line),
+            }
+        }
+        None => lines
+            .splice(1..1, [format!("\t\t\t\t\t{key}"), "\t\t\t\t\t{".to_owned(), line, "\t\t\t\t\t}".to_owned()])
+            .for_each(drop),
+    }
+    Some(format!("{}{}\n{}", &config[..=open], lines.join("\n"), &config[close..]))
+}
+
+/// @agent claude-opus-5-5
+fn block_end(text: &str) -> Option<usize> {
+    let mut depth = 0;
+    let mut quoted = false;
+    let mut escaped = false;
+    for (index, char) in text.char_indices() {
+        match char {
+            _ if escaped => escaped = false,
+            '\\' if quoted => escaped = true,
+            '"' => quoted = !quoted,
+            '{' if !quoted => depth += 1,
+            '}' if !quoted => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(index);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 #[cfg(test)]
 mod tests {
-    use super::with_compat_tool;
+    use super::with_launch_options;
+
+    const CONFIG: &str = "\"UserLocalConfigStore\"\n{\n\t\"Software\"\n\t{\n\t\t\"Valve\"\n\t\t{\n\t\t\t\"Steam\"\n\t\t\t{\n\t\t\t\t\"apps\"\n\t\t\t\t{\n\t\t\t\t\t\"620980\"\n\t\t\t\t\t{\n\t\t\t\t\t\t\"Playtime\"\t\t\"62\"\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n";
 
     #[test]
-    fn compat_tool_goes_into_the_mapping_once() {
-        let config = "\t\t\t\t\"CompatToolMapping\"\n\t\t\t\t{\n\t\t\t\t}\n";
-        let once = with_compat_tool(config, 2_147_483_649, "proton_experimental").unwrap();
-        assert!(
-            once.contains("\t\t\t\t\t\"2147483649\"\n\t\t\t\t\t{\n\t\t\t\t\t\t\"name\"\t\t\"proton_experimental\"")
-        );
-        assert_eq!(with_compat_tool(&once, 2_147_483_649, "proton_experimental").unwrap(), once);
-        assert!(with_compat_tool("\"Other\"\n{\n}\n", 1, "proton").is_none());
+    fn launch_options_land_in_the_app_and_replace_old_ones() {
+        let once = with_launch_options(CONFIG, 620_980, "run \"x\" %command%").unwrap();
+        assert!(once.contains(
+            "\"Playtime\"\t\t\"62\"\n\t\t\t\t\t\t\"LaunchOptions\"\t\t\"run \\\"x\\\" %command%\"\n\t\t\t\t\t}"
+        ));
+        let twice = with_launch_options(&once, 620_980, "other %command%").unwrap();
+        assert_eq!(twice.matches("LaunchOptions").count(), 1);
+        assert!(twice.contains("\"other %command%\""));
+        let new = with_launch_options(CONFIG, 1, "a").unwrap();
+        assert!(new.contains("\t\t\t\t{\n\t\t\t\t\t\"1\"\n\t\t\t\t\t{\n\t\t\t\t\t\t\"LaunchOptions\"\t\t\"a\"\n\t\t\t\t\t}\n\t\t\t\t\t\"620980\""));
     }
 }
