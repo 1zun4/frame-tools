@@ -4,10 +4,41 @@ use anyhow::{Context, Result};
 use cliclack::log;
 
 use crate::config::Pc;
-use crate::mirror::arrange::Side;
 use crate::utils::host::{Host, Run};
 
 const PORT: u16 = 4242;
+
+/// @agent claude-opus-5-5
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Side {
+    Left,
+    Right,
+}
+
+impl Side {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Left => "left",
+            Self::Right => "right",
+        }
+    }
+}
+
+/// @agent claude-opus-5-5
+pub fn in_a_row(count: usize) -> Vec<Vec<(Side, usize)>> {
+    (0..count)
+        .map(|index| {
+            let mut sides = Vec::new();
+            if index > 0 {
+                sides.push((Side::Left, index - 1));
+            }
+            if index + 1 < count {
+                sides.push((Side::Right, index + 1));
+            }
+            sides
+        })
+        .collect()
+}
 
 /// @agent claude-opus-5-5
 pub fn fingerprint(host: &Host) -> Result<String> {
@@ -86,9 +117,8 @@ pub fn install(pcs: &[Pc], lan_addresses: &[String], sides: &[Vec<(Side, usize)>
 
 #[cfg(test)]
 mod tests {
-    use super::{config, parse_fingerprint};
+    use super::{config, in_a_row, parse_fingerprint};
     use crate::config::Pc;
-    use crate::mirror::arrange::in_a_row;
 
     fn pc(name: &str) -> Pc {
         Pc { name: name.to_owned(), host: name.to_owned(), address: String::new(), screens: Vec::new() }

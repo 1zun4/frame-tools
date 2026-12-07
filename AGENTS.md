@@ -16,14 +16,16 @@ One folder per command (`android/`, `pc/`, `mirror/`, `beat_saber/`, `heart_rate
 - `frame/`: setup, forwarding to the Frame, `steam.rs` (shortcuts through the client's CEF debugger on 127.0.0.1:8080).
 - `android/`: APKs through Lepton containers (`lepton.rs`).
 - `pc/`: one Sunshine instance per monitor (`capture=kwin`, port 47989 + 100 per monitor, `stream_audio =
-  disabled`), KDE monitor positions (`monitors.rs`), Lan Mouse, the PC's Steam client (`steam.rs`: shortcuts.vdf and
+  disabled`), KDE monitors (`monitors.rs`, their layout is kept in each screen's `bounds`), Lan Mouse, the PC's Steam client (`steam.rs`: shortcuts.vdf and
   config.vdf, edited while Steam is closed).
 - `wayvr/`: WayVR install and unit (enabled with `gamescope-session.service`), its IPC (`ipc.rs`), the watch layout
-  (`watch.rs`) and its saved window state (`state.rs`, where the phone panel's place in front of the head is set).
+  (`watch.rs`) and its saved window state (`state.rs`: the phone follows the head; PC screens are `Anchored` at their
+  monitor layout around the anchor, so grabbing one moves them all). Moonlight hard-codes its Wayland app id, so
+  `assets/moonlight-app-id.c` (`moonlight-app-id.so` in the release, preloaded into its sandbox) swaps in
+  `FRAME_TOOLS_APP_ID` per screen, which gives each panel a fixed `wayvr/app/` name in the saved state.
 - `mirror/`: Moonlight and RustDesk panels as WayVR processes. `sources.rs` runs as `frame-tools-mirror.service`
   next to WayVR and opens a panel when its PC or phone answers on its port, and closes it when it stops.
-  `arrange.rs` and `openvr.rs` turn panel placement into KDE monitor positions and Lan Mouse sides
-  (`frame-tools-arrange.service` on the PC, installed by `mirror start`). `input.rs`: `mirror grab` on the Frame
+  `input.rs`: `mirror grab` on the Frame
   grabs physical devices with `KEY_A` or `REL_X` and streams 8-byte little-endian events to stdout;
   `frame-tools-input.service` on the PC reads them over ssh into a uinput device (Sunshine's udev rule opens
   `/dev/uinput`), and Lan Mouse carries them to the other PCs at the screen edges.
@@ -53,8 +55,7 @@ CROSS_CONTAINER_ENGINE=podman cross build --release --target aarch64-unknown-lin
 frame-tools setup --binary target/aarch64-unknown-linux-gnu/release/frame-tools
 ```
 
-The Frame build is glibc: `mirror/openvr.rs` dlopens SteamVR's `libopenvr_api.so`, which a static musl binary
-cannot. libdbus (BlueZ, through bluest and bluer) is built from source (`dbus/vendored`); the musl build needs
+libdbus (BlueZ, through bluest and bluer) is built from source (`dbus/vendored`); the musl build needs
 `musl-gcc`.
 
 ## Gotchas
@@ -62,9 +63,9 @@ cannot. libdbus (BlueZ, through bluest and bluer) is built from source (`dbus/ve
 - WayVR needs `LD_PRELOAD=/opt/steamvr/bin/linuxarm64/libopenvr_api.so`; its bundled OpenVR looks for `linux64`.
 - WayVR must not start SteamVR: if it wins the race at boot, it owns vrserver, gamescope's OpenVR backend never
   attaches and the headset shows only the empty blue void. The unit waits for `vrcompositor` before starting.
-- WayVR names window overlays after the Wayland app id, and every Moonlight window has the same one. Panels are told
-  apart by window size: each screen gets a unique size (`mirror::sizes`), and the one window WayVR restores at its
-  saved size is resized back (`mirror::windows`). OpenVR overlay keys are `wlx-` plus the WayVR name.
+- WayVR names window overlays after the Wayland app id (`mirror::overlay_name`); a second window with the same id gets
+  a throwaway `wayvr/volatile/` name that the saved state cannot address. sdl2-compat maps both
+  `SDL_VIDEO_WAYLAND_WMCLASS` and `SDL_VIDEO_X11_WMCLASS` to `SDL_APP_ID`, so the preload rewrites both.
 - `flatpak run` moves the app into its own scope; panels pass `--die-with-parent` so they end with WayVR.
 - Moonlight on the Frame runs with `mdns=false`; Moonlight's `pair` never exits and is killed once `srvcert` shows
   up in its config.

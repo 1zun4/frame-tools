@@ -83,25 +83,6 @@ impl Ipc {
         Ok(serde_json::from_value(list["list"].clone())?)
     }
 
-    pub fn windows(&mut self) -> Result<Vec<(String, [u32; 2])>> {
-        let mut windows = Vec::new();
-        for name in self.overlays(true)?.into_iter().filter(|name| name.starts_with("wayvr/")) {
-            let size = self.request("WlxWindowAttribGet", json!({ "overlay": name, "attrib": "WindowSize" }))?;
-            if let Ok(size) = serde_json::from_value(size["Ok"]["WindowSize"].clone()) {
-                windows.push((name, size));
-            }
-        }
-        Ok(windows)
-    }
-
-    pub fn resize(&mut self, window: &str, size: [u32; 2]) -> Result<()> {
-        let params = json!({ "overlay": window, "attrib": "WindowSize", "value": { "WindowSize": size } });
-        match self.request("WlxWindowAttribSet", params)?.get("Err") {
-            Some(error) => bail!("WayVR could not resize {window}: {error}"),
-            None => Ok(()),
-        }
-    }
-
     pub fn launch(&mut self, label: Option<&str>, argv: &[String], size: [u32; 2]) -> Result<()> {
         let name = label.or_else(|| argv.first().and_then(|program| program.rsplit('/').next())).unwrap_or_default();
         let params = json!({

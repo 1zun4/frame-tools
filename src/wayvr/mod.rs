@@ -6,6 +6,7 @@ use std::time::Duration;
 use anyhow::Result;
 use cliclack::log;
 
+use crate::config::Config;
 use crate::utils::host::{Host, Run, home};
 use crate::utils::web::download;
 use crate::wayvr::ipc::Ipc;
@@ -53,10 +54,12 @@ pub fn start() -> Result<Ipc> {
     install()?;
     let layout = watch::layout()?;
     let watch_changed = fs::read_to_string(watch::path()).ok().as_deref() != Some(layout.as_str());
-    let phone_changed = state::read().is_some_and(|mut saved| state::place_phone(&mut saved));
-    if watch_changed || phone_changed {
+    let config = Config::load()?;
+    let place = |saved: &mut serde_json::Value| state::place_phone(saved) | state::place_screens(saved, &config);
+    let panels_changed = state::read().is_some_and(|mut saved| place(&mut saved));
+    if watch_changed || panels_changed {
         if Host::Local.is_active(UNIT) {
-            log::step("Restarting WayVR for the frame-tools watch and phone panel")?;
+            log::step("Restarting WayVR for the frame-tools watch and panels")?;
             Host::Local.systemctl(&["stop", UNIT]).run()?;
         }
         if watch_changed {
@@ -64,7 +67,7 @@ pub fn start() -> Result<Ipc> {
             fs::write(watch::path(), layout)?;
         }
         if let Some(mut saved) = state::read()
-            && state::place_phone(&mut saved)
+            && place(&mut saved)
         {
             state::write(&saved)?;
         }

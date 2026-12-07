@@ -8,19 +8,15 @@ use cliclack::{log, spinner};
 
 use crate::config::Config;
 use crate::frame;
-use crate::mirror::moonlight::MOONLIGHT;
-use crate::mirror::sources::{Source, sources};
+use crate::mirror::sources::{Source, app_id, sources};
 use crate::utils::host::{Host, Run};
 use crate::wayvr;
 use crate::wayvr::ipc::Ipc;
 
-pub mod arrange;
 pub mod input;
 pub mod moonlight;
-pub mod openvr;
 pub mod sources;
 
-const ARRANGE: &str = "frame-tools-arrange.service";
 const INPUT: &str = "frame-tools-input.service";
 const FOLLOW: &str = "frame-tools-mirror.service";
 const PHONE: [u32; 2] = [720, 1440];
@@ -38,16 +34,6 @@ pub enum Command {
     Status,
     #[command(about = "Show or hide the PC screens, like the screen button on the watch")]
     Toggle,
-    #[command(about = "Move the PC monitors and the mouse crossings to where their panels sit in the Frame")]
-    Arrange {
-        #[arg(long, help = "Keep following the panels while they move")]
-        watch: bool,
-    },
-    #[command(hide = true)]
-    Layout {
-        #[arg(long)]
-        watch: bool,
-    },
     #[command(hide = true)]
     Pair { host: String, pin: String },
     #[command(hide = true)]
@@ -64,17 +50,16 @@ pub fn run(command: Command, config: &Config) -> Result<()> {
         return match command {
             Command::Start => {
                 frame::forward(&config.frame(), &["mirror", "start"])?;
-                install_pc_units(config)
+                install_input()
             }
             Command::Stop => {
-                let _ = Host::Local.systemctl(&["stop", ARRANGE, INPUT]).succeeds();
+                let _ = Host::Local.systemctl(&["stop", INPUT]).succeeds();
                 frame::forward(&config.frame(), &["mirror", "stop"])
             }
             Command::Status => frame::forward(&config.frame(), &["mirror", "status"]),
             Command::Toggle => frame::forward(&config.frame(), &["mirror", "toggle"]),
-            Command::Arrange { watch } => arrange::follow(config, watch),
             Command::Input => input::forward(config),
-            Command::Layout { .. } | Command::Pair { .. } | Command::Run | Command::Grab => {
+            Command::Pair { .. } | Command::Run | Command::Grab => {
                 bail!("this command only runs on the Frame")
             }
         };
@@ -84,8 +69,7 @@ pub fn run(command: Command, config: &Config) -> Result<()> {
         Command::Stop => stop(),
         Command::Status => status(config),
         Command::Toggle => toggle(config),
-        Command::Arrange { .. } | Command::Input => bail!("run this on the PC, it drives the PC's monitors and input"),
-        Command::Layout { watch } => arrange::print(config, watch),
+        Command::Input => bail!("run this on the PC, it drives the PC's input"),
         Command::Pair { host, pin } => moonlight::pair(&host, &pin),
         Command::Run => sources::follow(),
         Command::Grab => input::grab(),
@@ -93,21 +77,13 @@ pub fn run(command: Command, config: &Config) -> Result<()> {
 }
 
 /// @agent claude-opus-5-5
-fn install_pc_units(config: &Config) -> Result<()> {
-    if config.pcs.is_empty() {
-        return Ok(());
-    }
-    let binary = env::current_exe()?;
-    for (unit, contents) in [
-        (ARRANGE, include_str!("../../assets/systemd/frame-tools-arrange.service")),
-        (INPUT, include_str!("../../assets/systemd/frame-tools-input.service")),
-    ] {
-        let _ = Host::Local.systemctl(&["stop", unit]).succeeds();
-        Host::Local.install_unit(unit, &contents.replace("FRAME_TOOLS", &binary.to_string_lossy()))?;
-        Host::Local.systemctl(&["enable", unit]).run()?;
-        Host::Local.systemctl(&["restart", unit]).run()?;
-    }
-    log::info("Move a panel in the Frame and its monitor moves along on the PC")?;
+fn install_input() -> Result<()> {
+    let unit = include_str!("../../assets/systemd/frame-tools-input.service")
+        .replace("FRAME_TOOLS", &env::current_exe()?.to_string_lossy());
+    let _ = Host::Local.systemctl(&["stop", INPUT]).succeeds();
+    Host::Local.install_unit(INPUT, &unit)?;
+    Host::Local.systemctl(&["enable", INPUT]).run()?;
+    Host::Local.systemctl(&["restart", INPUT]).run()?;
     log::info("A mouse and keyboard plugged into the Frame drive the PCs")?;
     Ok(())
 }
@@ -120,52 +96,38 @@ pub struct Window {
 }
 
 /// @agent claude-opus-5-5
-fn sizes(config: &Config) -> Vec<[u32; 2]> {
-    let mut used = vec![PHONE, wayvr::APP];
-    for screen in config.pcs.iter().flat_map(|pc| &pc.screens) {
-        let scale = (f64::from(wayvr::SCREEN[0]) / f64::from(screen.width))
-            .min(f64::from(wayvr::SCREEN[1]) / f64::from(screen.height))
-            .min(1.0);
-        let fit = |value: u32| (f64::from(value) * scale).round() as u32;
-        let mut size = [fit(screen.width), fit(screen.height)];
-        while used.contains(&size) {
-            size[1] -= 1;
-        }
-        used.push(size);
-    }
-    used.split_off(2)
+pub fn sizes(config: &Config) -> Vec<[u32; 2]> {
+    config
+        .pcs
+        .iter()
+        .flat_map(|pc| &pc.screens)
+        .map(|screen| {
+            let scale = (f64::from(wayvr::SCREEN[0]) / f64::from(screen.width))
+                .min(f64::from(wayvr::SCREEN[1]) / f64::from(screen.height))
+                .min(1.0);
+            let fit = |value: u32| (f64::from(value) * scale).round() as u32;
+            [fit(screen.width), fit(screen.height)]
+        })
+        .collect()
 }
 
 /// @agent claude-opus-5-5
 pub fn windows(config: &Config, ipc: &mut Ipc) -> Result<Vec<Window>> {
-    let screens: Vec<_> = config.pcs.iter().flat_map(|pc| pc.screens.iter().map(move |screen| (pc, screen))).collect();
-    let sizes: Vec<[u32; 2]> = sizes(config).into_iter().map(wayvr::decorated).collect();
-    let open = ipc.windows()?;
-    let mut overlays: Vec<Option<&String>> = sizes
+    let open = ipc.overlays(true)?;
+    Ok(config
+        .pcs
         .iter()
-        .map(|size| {
-            let mut fitting = open.iter().filter(|(_, open)| open == size);
-            match (fitting.next(), fitting.next()) {
-                (Some((name, _)), None) => Some(name),
-                _ => None,
-            }
-        })
-        .collect();
-    let restored = format!("wayvr/app/{}:{MOONLIGHT}", MOONLIGHT.len());
-    let missing: Vec<usize> = (0..overlays.len()).filter(|&index| overlays[index].is_none()).collect();
-    if let ([index], Some((name, _))) = (missing.as_slice(), open.iter().find(|(name, _)| *name == restored))
-        && !overlays.contains(&Some(name))
-    {
-        ipc.resize(name, sizes[*index])?;
-        overlays[*index] = Some(name);
-    }
-    Ok(screens
-        .into_iter()
-        .zip(overlays)
-        .filter_map(|((pc, screen), overlay)| {
-            Some(Window { pc: pc.name.clone(), output: screen.output.clone(), overlay: overlay?.clone() })
+        .flat_map(|pc| pc.screens.iter().map(move |screen| (pc, screen)))
+        .filter_map(|(pc, screen)| {
+            let overlay = overlay_name(&app_id(pc, screen));
+            open.contains(&overlay).then(|| Window { pc: pc.name.clone(), output: screen.output.clone(), overlay })
         })
         .collect())
+}
+
+/// @agent claude-opus-5-5
+pub fn overlay_name(app_id: &str) -> String {
+    format!("wayvr/app/{}:{app_id}", app_id.len())
 }
 
 /// @agent claude-opus-5-5
@@ -262,24 +224,4 @@ fn status(config: &Config) -> Result<()> {
         println!("{label}: {}", if shown { "open" } else { "connecting" });
     }
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::sizes;
-    use crate::config::{Config, Pc};
-    use crate::pc::sunshine::Screen;
-
-    #[test]
-    fn every_screen_gets_its_own_window_size() {
-        let screen = |width, height| Screen { output: String::new(), port: 0, width, height };
-        let pc = Pc {
-            name: "pc".to_owned(),
-            host: "local".to_owned(),
-            address: String::new(),
-            screens: vec![screen(1920, 1080), screen(1920, 1080), screen(3840, 2160), screen(720, 1440)],
-        };
-        let config = Config { pcs: vec![pc], ..Config::default() };
-        assert_eq!(sizes(&config), [[1920, 1080], [1920, 1079], [2560, 1440], [720, 1439]]);
-    }
 }

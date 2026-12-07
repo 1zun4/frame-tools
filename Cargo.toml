@@ -1,6 +1,6 @@
 [package]
 name = "frame-tools"
-version = "0.2.4"
+version = "0.3.0"
 edition = "2024"
 
 [dependencies]
@@ -11,7 +11,6 @@ cliclack = "0.5.7"
 crc32fast = "1.5.6"
 dbus = { version = "0.9.12", features = ["vendored"] }
 evdev = { version = "0.13.2", default-features = false }
-libloading = "0.9.1"
 miband-heart-rate = { git = "https://github.com/1zun4/miband-heart-rate", tag = "v0.1.0", version = "0.1.0", default-features = false }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

@@ -6,7 +6,7 @@ use std::time::Duration;
 use anyhow::Result;
 
 use crate::config::{Config, Pc};
-use crate::frame::steam;
+use crate::frame::{self, steam};
 use crate::mirror::moonlight::MOONLIGHT;
 use crate::mirror::{PHONE, sizes};
 use crate::pc::sunshine::Screen;
@@ -18,6 +18,11 @@ use crate::wayvr::ipc::Ipc;
 pub enum Source<'a> {
     Screen { pc: &'a Pc, screen: &'a Screen, size: [u32; 2] },
     Phone(&'a Phone),
+}
+
+/// @agent claude-opus-5-5
+pub fn app_id(pc: &Pc, screen: &Screen) -> String {
+    format!("frame-tools.{}.{}", pc.name, screen.output)
 }
 
 /// @agent claude-opus-5-5
@@ -52,26 +57,32 @@ impl Source<'_> {
 
     pub fn open(&self, ipc: &mut Ipc) -> Result<()> {
         let (app, size) = match self {
-            Source::Screen { pc, screen, size } => (
-                [
-                    MOONLIGHT,
-                    "stream",
-                    &format!("{}:{}", pc.address, screen.port),
-                    "Desktop",
-                    "--resolution",
-                    &format!("{}x{}", screen.width, screen.height),
-                    "--fps",
-                    "60",
-                    "--display-mode",
-                    "windowed",
-                    "--absolute-mouse",
-                    "--audio-on-host",
-                    "--no-quit-after",
-                ]
-                .map(str::to_owned)
-                .to_vec(),
-                *size,
-            ),
+            Source::Screen { pc, screen, size } => {
+                let preload = frame::release_asset("moonlight-app-id.so")?;
+                (
+                    [
+                        &format!("--env=FRAME_TOOLS_APP_ID={}", app_id(pc, screen)),
+                        &format!("--env=LD_PRELOAD={}", preload.display()),
+                        &format!("--filesystem={}:ro", preload.display()),
+                        MOONLIGHT,
+                        "stream",
+                        &format!("{}:{}", pc.address, screen.port),
+                        "Desktop",
+                        "--resolution",
+                        &format!("{}x{}", screen.width, screen.height),
+                        "--fps",
+                        "60",
+                        "--display-mode",
+                        "windowed",
+                        "--absolute-mouse",
+                        "--audio-on-host",
+                        "--no-quit-after",
+                    ]
+                    .map(str::to_owned)
+                    .to_vec(),
+                    *size,
+                )
+            }
             Source::Phone(phone) => (phone::command(phone)?, PHONE),
         };
         ipc.launch(Some(&self.label()), &flatpak::command_line(&app), size)

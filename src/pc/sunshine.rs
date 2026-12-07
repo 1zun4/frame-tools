@@ -18,6 +18,8 @@ pub struct Screen {
     pub port: u16,
     pub width: u32,
     pub height: u32,
+    #[serde(default)]
+    pub bounds: [i32; 4],
 }
 
 /// @agent claude-opus-5-5

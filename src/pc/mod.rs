@@ -7,7 +7,6 @@ use cliclack::{intro, log, outro, spinner};
 use crate::config::{Config, Pc};
 use crate::frame;
 use crate::link;
-use crate::mirror::arrange::in_a_row;
 use crate::pc::sunshine::Screen;
 use crate::utils::host::{Host, Run, secret};
 
@@ -67,7 +66,9 @@ fn screens(host: &Host) -> Result<Vec<Screen>> {
         .enumerate()
         .map(|(index, output)| {
             let [width, height] = output.pixels()?;
-            Ok(Screen { port: sunshine::port(index), width, height, output: output.name })
+            let [w, h] = output.logical()?;
+            let bounds = [output.pos.x, output.pos.y, w, h];
+            Ok(Screen { port: sunshine::port(index), width, height, bounds, output: output.name })
         })
         .collect()
 }
@@ -181,7 +182,7 @@ fn add(
         spinner.start("Sharing the mouse between the PCs");
         let addresses = config.pcs.iter().map(|pc| lan_address(&Host::new(&pc.host))).collect::<Result<Vec<_>>>()?;
         lan_mouse::open_firewall(&config.pcs, &addresses)?;
-        lan_mouse::install(&config.pcs, &addresses, &in_a_row(config.pcs.len()))?;
+        lan_mouse::install(&config.pcs, &addresses, &lan_mouse::in_a_row(config.pcs.len()))?;
         spinner.stop("The mouse moves across the PCs; their panels in the Frame set the directions");
     }
     outro(format!("{name} is on the Frame, show it with: frame-tools mirror start"))?;

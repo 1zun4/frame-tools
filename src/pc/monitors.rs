@@ -77,11 +77,3 @@ pub fn outputs(host: &Host) -> Result<Vec<Output>> {
     outputs.sort_by_key(|output| (output.pos.x, output.pos.y));
     Ok(outputs)
 }
-
-/// @agent claude-opus-5-5
-pub fn move_outputs(host: &Host, positions: &[(String, i32, i32)]) -> Result<()> {
-    let args: Vec<String> =
-        positions.iter().map(|(output, x, y)| format!("output.{output}.position.{x},{y}")).collect();
-    host.shell(&format!("{SESSION}kscreen-doctor {}", shell_words::join(&args))).text()?;
-    Ok(())
-}
