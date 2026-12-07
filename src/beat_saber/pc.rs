@@ -56,9 +56,12 @@ pub fn install(config: &Config) -> Result<()> {
     log::success(format!("The Frame's Beat Saber is reachable at {}", mount.display()))?;
 
     fs::copy(frame::release_asset("yoga-x64.dll")?, base.join("yoga-x64.dll"))?;
+    steam::use_steamvr_for_openxr()?;
     let wrapper = base.join("frame-tools");
-    fs::copy(env::current_exe()?, &wrapper)?;
-    fs::set_permissions(&wrapper, fs::Permissions::from_mode(0o755))?;
+    let part = wrapper.with_extension("part");
+    fs::copy(env::current_exe()?, &part)?;
+    fs::set_permissions(&part, fs::Permissions::from_mode(0o755))?;
+    fs::rename(&part, &wrapper)?;
     let view = base.join("Beat Saber");
     build_view(&view, &instance, &base)?;
 
@@ -106,6 +109,7 @@ fn build_view(view: &Path, instance: &Path, base: &Path) -> Result<()> {
     let backup = instance.join(".bs-arm64/backup");
     let mut overrides = HashMap::new();
     collect_files(&backup, Path::new(""), &mut overrides)?;
+    overrides.retain(|path, _| !path.starts_with("Libs"));
     overrides.insert(PathBuf::from("Libs/Native/yoga.dll"), base.join("yoga-x64.dll"));
     fs::create_dir_all(base.join("Logs"))?;
     overrides.insert(PathBuf::from("Logs"), base.join("Logs"));
@@ -167,6 +171,7 @@ pub fn launch(view: &Path, command: &[OsString]) -> Result<()> {
         format!("the Frame's Beat Saber is not reachable, is the Frame awake? See: journalctl --user -u {UNIT}")
     })?;
     build_view(view, &instance, base)?;
+    steam::use_steamvr_for_openxr()?;
     let lock = Lock::take(&instance)?;
     let here =
         PathBuf::from(env::var_os("STEAM_COMPAT_DATA_PATH").context("Steam did not start Beat Saber with Proton")?)

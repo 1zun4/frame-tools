@@ -1,4 +1,5 @@
 use std::fs;
+use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread::sleep;
@@ -30,6 +31,23 @@ pub fn root() -> PathBuf {
     } else {
         home().join(".local/share/Steam")
     }
+}
+
+/// @agent claude-opus-5-5
+pub fn use_steamvr_for_openxr() -> Result<()> {
+    let config =
+        if is_flatpak() { home().join(".var/app").join(FLATPAK).join("config") } else { home().join(".config") };
+    let active = config.join("openxr/1/active_runtime.json");
+    if active.exists() {
+        return Ok(());
+    }
+    let runtime = root().join("steamapps/common/SteamVR/steamxr_linux64.json");
+    if !runtime.exists() {
+        bail!("SteamVR is not installed in this PC's Steam");
+    }
+    fs::create_dir_all(active.parent().expect("runtime file has a folder"))?;
+    symlink(runtime, active)?;
+    Ok(())
 }
 
 /// @agent claude-opus-5-5

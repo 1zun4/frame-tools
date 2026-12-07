@@ -33,10 +33,11 @@ One folder per command (`android/`, `pc/`, `mirror/`, `beat_saber/`, `heart_rate
   builds ARM64 and x64 ones from `.github/yoga/` and `beat-saber launch` swaps the ARM64 one in (`yoga.rs`).
   `pc.rs` plays that instance on a PC: `frame-tools-beat-saber.service` mounts the Frame's `BSManager` folder with
   sshfs next to Steam's folder (so a Flatpak Steam sees it), and a folder of symlinks into it stands in for the game,
-  with bs-arm64's `.bs-arm64/backup` x64 files, without its `.bs-arm64/added` ones, and with the x64 yoga. A non-Steam
-  shortcut with `steam_appid.txt` starts it through a copy of frame-tools that rebuilds that folder, copies the player
-  files in and out of the Proton prefix (the game replaces them, so no symlinks), and holds `.frame-tools-lock` in the
-  instance so the Frame and a PC never play at once.
+  with bs-arm64's `.bs-arm64/backup` x64 files (not its managed `Libs`, which mods update), without its
+  `.bs-arm64/added` ones, and with the x64 yoga. A non-Steam shortcut with `steam_appid.txt` starts it through a copy
+  of frame-tools that rebuilds that folder, points OpenXR at SteamVR, copies the player files in and out of the Proton
+  prefix (the game replaces them, so no symlinks), and holds `.frame-tools-lock` in the instance so the Frame and a PC
+  never play at once.
 - `heart_rate/`: a BLE heart rate band read with `miband-heart-rate` (1zun4/miband-heart-rate, used as a library),
   shown on the WayVR watch.
 
