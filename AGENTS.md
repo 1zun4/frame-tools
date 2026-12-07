@@ -48,6 +48,8 @@ cannot. libdbus (BlueZ, through bluest and bluer) is built from source (`dbus/ve
 ## Gotchas
 
 - WayVR needs `LD_PRELOAD=/opt/steamvr/bin/linuxarm64/libopenvr_api.so`; its bundled OpenVR looks for `linux64`.
+- WayVR must not start SteamVR: if it wins the race at boot, it owns vrserver, gamescope's OpenVR backend never
+  attaches and the headset shows only the empty blue void. The unit waits for `vrcompositor` before starting.
 - WayVR names window overlays after the Wayland app id, and every Moonlight window has the same one. Panels are told
   apart by window size: each screen gets a unique size (`mirror::sizes`), and the one window WayVR restores at its
   saved size is resized back (`mirror::windows`). OpenVR overlay keys are `wlx-` plus the WayVR name.

@@ -1,8 +1,11 @@
 [Unit]
 Description=WayVR panels for frame-tools
+After=gamescope-session.service
 
 [Service]
 Environment=LD_PRELOAD=/opt/steamvr/bin/linuxarm64/libopenvr_api.so
+ExecStartPre=/bin/sh -c 'until pgrep -x vrcompositor >/dev/null; do sleep 1; done; sleep 5'
+TimeoutStartSec=infinity
 ExecStart=%h/Applications/WayVR.AppImage --openvr --headless --replace --log-to /tmp/wayvr.log
 Restart=always
 RestartSec=5

@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-07",
+  "change": "fix(wayvr): wait for steamvr",
+  "tool": "omp",
+  "models": [
+    {
+      "model": "claude-opus-5-5",
+      "provider": "anthropic",
+      "tokens": { "input": 20, "cachedInput": 1956270, "cacheWrite": 282957, "output": 3099 },
+      "usd": 2.72
+    }
+  ]
+}
